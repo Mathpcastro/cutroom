@@ -153,3 +153,58 @@ describe("Windows app updates", () => {
     expect(client.downloadUpdate).not.toHaveBeenCalled();
   });
 });
+
+describe("Mac update notice", () => {
+  function mac(overrides: Partial<import("../electron/core/updater").MacUpdateOptions> = {}) {
+    const opts = {
+      isPackaged: true,
+      platform: "darwin" as NodeJS.Platform,
+      arch: "arm64",
+      currentVersion: "0.9.6",
+      fetchLatestTag: vi.fn(async () => "v0.9.7"),
+      offer: vi.fn(async (_v: string) => 0),
+      openExternal: vi.fn(async (_u: string) => undefined),
+      logger: { error: vi.fn() },
+      ...overrides,
+    };
+    return opts;
+  }
+
+  it("offers the new version and opens the right .dmg for each Mac", async () => {
+    const { checkMacUpdate } = await import("../electron/core/updater");
+    const arm = mac();
+    await checkMacUpdate(arm);
+    expect(arm.offer).toHaveBeenCalledWith("0.9.7");
+    expect(arm.openExternal).toHaveBeenCalledWith(
+      "https://github.com/Mathpcastro/videosell-release/releases/download/v0.9.7/CutRoom-0.9.7-mac-arm64.dmg",
+    );
+    const intel = mac({ arch: "x64" });
+    await checkMacUpdate(intel);
+    expect(intel.openExternal).toHaveBeenCalledWith(
+      "https://github.com/Mathpcastro/videosell-release/releases/download/v0.9.7/CutRoom-0.9.7-mac-x64.dmg",
+    );
+  });
+
+  it("stays quiet when already up to date, on Windows, unpackaged, after 'Depois' or offline", async () => {
+    const { checkMacUpdate, isNewerVersion } = await import("../electron/core/updater");
+    for (const o of [
+      mac({ fetchLatestTag: vi.fn(async () => "v0.9.6") }),
+      mac({ currentVersion: "0.10.0" }),
+      mac({ platform: "win32" }),
+      mac({ isPackaged: false }),
+    ]) {
+      await checkMacUpdate(o);
+      expect(o.offer).not.toHaveBeenCalled();
+      expect(o.openExternal).not.toHaveBeenCalled();
+    }
+    const later = mac({ offer: vi.fn(async () => 1) });
+    await checkMacUpdate(later);
+    expect(later.openExternal).not.toHaveBeenCalled();
+    const offline = mac({ fetchLatestTag: vi.fn(async () => { throw new Error("offline"); }) });
+    await checkMacUpdate(offline);
+    expect(offline.offer).not.toHaveBeenCalled();
+    expect(offline.logger.error).toHaveBeenCalled();
+    expect(isNewerVersion("0.10.0", "0.9.9")).toBe(true);
+    expect(isNewerVersion("0.9.7", "0.9.7-teste.2")).toBe(false);
+  });
+});
