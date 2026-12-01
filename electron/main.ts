@@ -79,7 +79,7 @@ import {
   resolveChatCommand,
   applyNativeChatCommand,
 } from "./core/chat-commands";
-import { startWindowsAutoUpdate } from "./core/updater";
+import { startMacUpdateNotice, startWindowsAutoUpdate } from "./core/updater";
 import { SecretStore } from "./core/secrets";
 import { analyzeReference, blueprintSummary, fetchReference, referenceStyle } from "./core/reference";
 import {
@@ -2627,6 +2627,7 @@ app.whenReady().then(async () => {
     await window.loadURL(process.env.ELECTRON_RENDERER_URL);
   else await window.loadFile(join(here, "../dist/index.html"));
   startWindowsAutoUpdate(window);
+  startMacUpdateNotice(window);
 
   desktopMcp = new DesktopMcpServer(executeDesktopMcpTool, userDir);
   await desktopMcp.start().catch((err) => {
